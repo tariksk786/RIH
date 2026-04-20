@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — BrainyBot Intelligent System</title>
+  <meta name="description" content="Sign in or create your free BrainyBot account to start personalized AI-powered learning." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/nav.css" />
+  <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+  <!-- Star Canvas -->
+  <canvas id="star-canvas"></canvas>
+
+  <!-- Cosmic Background -->
+  <div class="cosmic-bg">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+    <div class="blob blob-4"></div>
+    <div class="planet planet-1"></div>
+    <div class="planet planet-2"></div>
+    <div class="planet planet-3"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast-container"></div>
+
+  <!-- Back to Home -->
+  <a href="index.html" class="back-link">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M11 2L5 8l6 6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    </svg>
+    Back to home
+  </a>
+
+  <!-- Auth Page -->
+  <div class="auth-page page-content">
+    <div class="auth-card">
+      <!-- Logo -->
+      <div class="auth-logo">
+        <div class="auth-logo-icon">🧠</div>
+        <div class="auth-logo-name">BrainyBot</div>
+        <div class="auth-logo-sub">Adaptive AI Tutor</div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="signin-form" id="tab-signin">Sign In</button>
+        <button class="auth-tab" data-tab="signup-form" id="tab-signup">Sign Up</button>
+      </div>
+
+      <!-- ===== SIGN IN FORM ===== -->
+      <form class="auth-form active" id="signin-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="signin-email">Email</label>
+          <div class="input-wrapper">
+            <span class="input-icon">✉️</span>
+            <input
+              type="email"
+              id="signin-email"
+              class="form-input"
+              placeholder="you@university.edu"
+              autocomplete="email"
+              required
+            />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signin-password">Password</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔒</span>
+            <input
+              type="password"
+              id="signin-password"
+              class="form-input"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              required
+            />
+            <button type="button" class="password-toggle" aria-label="Toggle password">👁</button>
+          </div>
+        </div>
+        <button type="submit" class="submit-btn">
+          <span class="btn-spinner"></span>
+          <span class="btn-text">✨ Sign In</span>
+        </button>
+        <div class="auth-footer-text">
+          New to BrainyBot? <a data-switch-tab="signup-form">Create one</a>
+        </div>
+      </form>
+
+      <!-- ===== SIGN UP FORM ===== -->
+      <form class="auth-form" id="signup-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="signup-name">Display Name</label>
+          <div class="input-wrapper">
+            <span class="input-icon">👤</span>
+            <input
+              type="text"
+              id="signup-name"
+              class="form-input"
+              placeholder="e.g. Kajal Sharma"
+              autocomplete="name"
+              required
+            />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signup-email">Email</label>
+          <div class="input-wrapper">
+            <span class="input-icon">✉️</span>
+            <input
+              type="email"
+              id="signup-email"
+              class="form-input"
+              placeholder="you@university.edu"
+              autocomplete="email"
+              required
+            />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signup-password">Password</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔒</span>
+            <input
+              type="password"
+              id="signup-password"
+              class="form-input"
+              placeholder="Min 6 characters"
+              autocomplete="new-password"
+              required
+            />
+            <button type="button" class="password-toggle" aria-label="Toggle password">👁</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="signup-confirm">Confirm Password</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔑</span>
+            <input
+              type="password"
+              id="signup-confirm"
+              class="form-input"
+              placeholder="Repeat password"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+        </div>
+        <button type="submit" class="submit-btn">
+          <span class="btn-spinner"></span>
+          <span class="btn-text">🚀 Create Account</span>
+        </button>
+        <div class="auth-footer-text">
+          Already have an account? <a data-switch-tab="signin-form">Sign in</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/notifications.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    // Pre-select tab from URL param
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'signup') {
+      document.getElementById('tab-signup')?.click();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instructor Login — BrainyBot</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/nav.css" />
+  <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+  <canvas id="star-canvas"></canvas>
+  <div class="cosmic-bg"><div class="blob blob-1"></div></div>
+  <div id="toast-container"></div>
+
+  <a href="index.html" class="back-link">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M11 2L5 8l6 6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    </svg>
+    Back to home
+  </a>
+
+  <div class="auth-page page-content">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <div class="auth-logo-icon" style="background:var(--red);">🛡️</div>
+        <div class="auth-logo-name">BrainyBot</div>
+        <div class="auth-logo-sub">Instructor Intelligence Portal</div>
+      </div>
+
+      <form class="auth-form active" id="admin-login-form">
+        <div class="form-group">
+          <label class="form-label">Instructor ID</label>
+          <div class="input-wrapper">
+            <span class="input-icon">👤</span>
+            <input type="text" id="admin-id" class="form-input" placeholder="e.g. BB-ADMIN-01" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Access Key</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔒</span>
+            <input type="password" id="admin-key" class="form-input" placeholder="••••••••" required />
+          </div>
+        </div>
+        <button type="submit" class="submit-btn" style="background:var(--gradient-btn); border-color:var(--indigo);">
+          <span class="btn-text">🛡️ Access Dashboard</span>
+        </button>
+        <p style="font-size:0.7rem; color:var(--text-muted); text-align:center; margin-top:20px;">
+          Unauthorized access is strictly monitored. Contact system administrator for credentials.
+        </p>
+      </form>
+
+      <!-- Demo Credentials Box -->
+      <div style="margin-top:20px; padding:16px; background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.25); border-radius:14px;">
+        <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--indigo-light); margin-bottom:10px;">🔑 Demo Credentials</div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <div style="flex:1; min-width:120px;">
+            <div style="font-size:0.68rem; color:var(--text-muted); margin-bottom:3px;">Instructor ID</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:0.85rem; color:var(--cyan); cursor:pointer;" onclick="document.getElementById('admin-id').value='admin'" title="Click to fill">admin</div>
+          </div>
+          <div style="flex:1; min-width:120px;">
+            <div style="font-size:0.68rem; color:var(--text-muted); margin-bottom:3px;">Access Key</div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:0.85rem; color:var(--cyan); cursor:pointer;" onclick="document.getElementById('admin-key').value='brainybot2026'" title="Click to fill">brainybot2026</div>
+          </div>
+        </div>
+        <div style="margin-top:8px; font-size:0.68rem; color:var(--text-muted);">👆 Click values to auto-fill</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/notifications.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    // Auto-redirect if already logged in as admin
+    if (localStorage.getItem('brainybot_admin_auth') === 'true') {
+      window.location.replace('admin.html');
+    }
+
+    document.getElementById('admin-login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id  = document.getElementById('admin-id').value.trim();
+      const key = document.getElementById('admin-key').value.trim();
+
+      if (id === 'admin' && key === 'brainybot2026') {
+        localStorage.setItem('brainybot_admin_auth', 'true');
+        Toast.success('Access Granted 🛡️', 'Redirecting to Instructor Dashboard...');
+        setTimeout(() => window.location.href = 'admin.html', 1000);
+      } else {
+        Toast.error('Access Denied', 'Invalid Instructor ID or Access Key.');
+      }
+    });
+  </script>
+</body>
+</html>

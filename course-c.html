@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sandbox — BrainyBot Intelligent Tutor</title>
+  <meta name="description" content="Interactive BrainyBot coding sandbox with real-time AI mentoring and adaptive lessons." />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/nav.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <style>
+    /* Ghost Cursor */
+    .ghost-cursor {
+      position: absolute; pointer-events: none; z-index: 100;
+      top: 50px; left: 100px; display: none;
+      transition: all 0.2s ease-out;
+    }
+    .ghost-cursor.active { display: block; animation: ghostMove 10s infinite; }
+    .ghost-label {
+      background: #fbbf24; color: #000; font-size: 0.6rem; font-weight: 700;
+      padding: 2px 6px; border-radius: 4px; border-top-left-radius: 0;
+      margin-left: 12px; margin-top: -4px;
+    }
+    @keyframes ghostMove {
+      0% { top: 50px; left: 100px; }
+      20% { top: 120px; left: 150px; }
+      40% { top: 120px; left: 250px; }
+      60% { top: 200px; left: 80px; }
+      80% { top: 80px; left: 200px; }
+      100% { top: 50px; left: 100px; }
+    }
+
+    /* Biometric Cam Widget */
+    .biometric-widget {
+      position: fixed; bottom: 20px; left: 20px; z-index: 1000;
+      width: 260px; background: rgba(10,15,35,0.95);
+      border: 1px solid rgba(34,211,238,0.4); border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8), 0 0 20px rgba(34,211,238,0.15);
+      overflow: hidden; display: none; flex-direction: column;
+      animation: fadeInUp 0.3s ease;
+    }
+    .biometric-widget.active { display: flex; }
+    .bio-header {
+      background: rgba(34,211,238,0.15); padding: 8px 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.75rem; font-weight: 700; color: var(--cyan); text-transform: uppercase;
+      border-bottom: 1px solid rgba(34,211,238,0.3);
+    }
+    .bio-cam-area {
+      width: 100%; height: 180px; background: #000; position: relative;
+    }
+    .bio-cam-area video {
+      width: 100%; height: 100%; object-fit: cover; opacity: 0.8;
+    }
+    .bio-overlay {
+      position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(rgba(34,211,238,0.1) 1px, transparent 1px);
+      background-size: 100% 4px; z-index: 2;
+    }
+    .bio-scanner {
+      position: absolute; left: 10%; right: 10%; height: 2px;
+      background: var(--cyan); box-shadow: 0 0 10px var(--cyan);
+      z-index: 3; animation: scanLine 2s linear infinite alternate;
+    }
+    @keyframes scanLine { 0% { top: 10%; } 100% { top: 90%; } }
+    .bio-stats {
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .bio-stat-row { display: flex; justify-content: space-between; font-size: 0.75rem; }
+    .bio-value { font-family: 'JetBrains Mono', monospace; color: var(--green-neon); }
+    .bio-value.alert { color: var(--red); }
+
+    /* ===== SPLIT SCREEN LAYOUT ===== */
+    .sandbox-container {
+      display: flex;
+      height: calc(100vh - 80px); /* Subtract navbar height */
+      overflow: hidden;
+      margin-top: 80px;
+    }
+
+    .editor-section {
+      flex: 1.2;
+      background: #0a0e1a;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .lesson-section {
+      flex: 0.8;
+      background: rgba(13, 18, 40, 0.4);
+      backdrop-filter: blur(20px);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      border-left: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    /* Editor Specifics */
+    .editor-header {
+      padding: 12px 20px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .code-area-wrapper {
+      flex: 1;
+      position: relative;
+      background: #050810;
+      overflow: hidden;
+    }
+
+    .line-numbers {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 45px;
+      background: rgba(0, 0, 0, 0.3);
+      border-right: 1px solid rgba(255, 255, 255, 0.05);
+      color: #334155;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      padding-top: 16px;
+      text-align: center;
+      user-select: none;
+    }
+
+    .real-editor {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      padding: 16px 16px 16px 60px;
+      resize: none;
+      outline: none;
+      white-space: pre;
+    }
+
+    .editor-footer {
+      padding: 10px 20px;
+      background: rgba(0, 0, 0, 0.4);
+      display: flex;
+      gap: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    /* Lesson Section Specifics */
+    .lesson-content {
+      padding: 30px;
+      flex: 1;
+    }
+
+    .sidebar-ai-terminal {
+      background: rgba(10, 14, 26, 0.8);
+      border-top: 1px solid rgba(99, 102, 241, 0.2);
+      height: 400px;
+      display: flex;
+      flex-direction: column;
+    }
+    /* ===== QUIZ MODAL ===== */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 2000;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+    .modal-box {
+      width: 100%; max-width: 600px;
+      background: rgba(10,15,35,0.98);
+      border: 1px solid rgba(99,102,241,0.3);
+      border-radius: 24px;
+      padding: 36px;
+      box-shadow: 0 40px 100px rgba(0,0,0,0.8), 0 0 60px rgba(99,102,241,0.1);
+      animation: fadeInUp 0.35s cubic-bezier(0.34,1.56,0.64,1);
+      position: relative; max-height: 90vh; overflow-y: auto;
+    }
+    .modal-close {
+      position: absolute; top: 16px; right: 16px;
+      background: rgba(255,255,255,0.07); border: none; border-radius: 8px;
+      color: var(--text-muted); font-size: 1rem; cursor: pointer; padding: 6px 10px;
+      transition: var(--transition-fast);
+    }
+    .modal-close:hover { background: rgba(255,255,255,0.14); color: var(--text-primary); }
+    .modal-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; }
+    .modal-subtitle { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 28px; }
+
+    /* Quiz */
+    .quiz-progress-bar { height: 4px; background: rgba(255,255,255,0.1); border-radius: 10px; margin-bottom: 24px; overflow: hidden; }
+    .quiz-progress-fill { height: 100%; background: var(--gradient-btn); border-radius: 10px; transition: width 0.4s ease; }
+    .quiz-question-num { font-size: 0.75rem; color: var(--text-muted); letter-spacing: .05em; text-transform: uppercase; margin-bottom: 8px; }
+    .quiz-question { font-size: 1.05rem; font-weight: 600; margin-bottom: 24px; line-height: 1.5; }
+    .quiz-options { display: flex; flex-direction: column; gap: 12px; }
+    .quiz-option {
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.04);
+      cursor: pointer; font-size: 0.9rem; color: var(--text-primary);
+      transition: var(--transition); text-align: left;
+    }
+    .quiz-option:hover:not(:disabled) { border-color: rgba(99,102,241,0.4); background: rgba(99,102,241,0.1); }
+    .quiz-option.correct { border-color: #22c55e; background: rgba(34,197,94,0.12); color: #86efac; }
+    .quiz-option.wrong { border-color: #ef4444; background: rgba(239,68,68,0.12); color: #fca5a5; }
+    .quiz-option:disabled { cursor: not-allowed; }
+    .quiz-explanation {
+      margin-top: 16px; padding: 14px; border-radius: 12px;
+      background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2);
+      font-size: 0.85rem; color: var(--text-secondary); display: none;
+    }
+    .quiz-explanation.show { display: block; animation: fadeInUp 0.3s ease; }
+    .quiz-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; }
+    .quiz-score-display {
+      text-align: center; padding: 32px;
+    }
+    .quiz-score-ring {
+      width: 120px; height: 120px;
+      border-radius: 50%;
+      background: var(--gradient-btn);
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column;
+      margin: 0 auto 24px;
+      font-size: 2rem; font-weight: 900;
+      box-shadow: 0 0 40px rgba(99,102,241,0.4);
+    }
+    .quiz-score-ring .score-label { font-size: 0.65rem; font-weight: 600; opacity: 0.8; }
+
+    /* Notes Modal */
+    .notes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .note-card {
+      padding: 20px; border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      cursor: pointer; transition: var(--transition);
+    }
+    .note-card:hover { border-color: rgba(99,102,241,0.4); background: rgba(99,102,241,0.08); transform: translateY(-2px); }
+    .note-card-icon { font-size: 1.5rem; margin-bottom: 8px; }
+    .note-card-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 4px; }
+    .note-card-sub { font-size: 0.75rem; color: var(--text-muted); }
+    .note-content {
+      background: rgba(0,0,0,0.4);
+      border-radius: 12px;
+      padding: 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: #a3e635;
+      line-height: 1.7;
+      margin-top: 16px;
+      display: none; max-height: 280px; overflow-y: auto;
+      border: 1px solid rgba(99,102,241,0.2);
+    }
+    .note-content.show { display: block; animation: fadeInUp 0.3s ease; }
+
+    /* Typing Suggestions Dropdown */
+    .ai-autocomplete {
+      position: absolute; bottom: 100%; left: 0; right: 0;
+      background: rgba(10,15,35,0.97);
+      border: 1px solid rgba(99,102,241,0.3);
+      border-radius: 12px;
+      overflow: hidden;
+      display: none;
+      z-index: 100;
+      margin-bottom: 6px;
+      box-shadow: 0 -20px 40px rgba(0,0,0,0.5);
+    }
+    .ai-autocomplete.show { display: block; animation: fadeInUp 0.15s ease; }
+    .autocomplete-item {
+      padding: 10px 16px; cursor: pointer; font-size: 0.83rem;
+      color: var(--text-secondary); display: flex; align-items: center; gap: 10px;
+      transition: var(--transition-fast);
+    }
+    .autocomplete-item:hover { background: rgba(99,102,241,0.12); color: var(--text-primary); }
+    .autocomplete-icon { font-size: 0.9rem; }
+
+    /* Leaderboard widget */
+    .leaderboard-mini { margin-top: 20px; }
+    .lb-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 14px; border-radius: 10px;
+      transition: var(--transition-fast);
+    }
+    .lb-row:hover { background: rgba(255,255,255,0.04); }
+    .lb-rank { font-size: 0.85rem; font-weight: 800; width: 24px; color: var(--text-muted); }
+    .lb-rank.gold { color: #fbbf24; }
+    .lb-rank.silver { color: #94a3b8; }
+    .lb-rank.bronze { color: #f59e0b; }
+    .lb-avatar {
+      width: 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 800; flex-shrink: 0;
+    }
+    .lb-name { flex: 1; font-size: 0.85rem; font-weight: 600; }
+    .lb-you { color: var(--cyan); }
+    .lb-score { font-size: 0.8rem; color: var(--text-muted); }
+    .lb-badge { font-size: 0.7rem; background: rgba(99,102,241,0.15); color: var(--indigo-light); padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(99,102,241,0.2); }
+
+    /* Confetti animation */
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: fixed; width: 8px; height: 8px; border-radius: 2px;
+      animation: confettiFall 2s ease-in forwards;
+      pointer-events: none; z-index: 9999;
+    }
+
+    /* Input wrapper relative for autocomplete */
+    .terminal-input-row { position: relative; }
+  </style>
+</head>
+<body>
+  <!-- Star Canvas -->
+  <canvas id="star-canvas"></canvas>
+
+  <!-- Cosmic Background -->
+  <div class="cosmic-bg">
+    <div class="blob blob-1" style="opacity:0.06"></div>
+    <div class="blob blob-3" style="opacity:0.05"></div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast-container"></div>
+
+  <!-- ===== QUIZ MODAL ===== -->
+  <div class="modal-overlay" id="quiz-modal">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('quiz-modal')">âœ•</button>
+      <div id="quiz-content">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== NOTES MODAL ===== -->
+  <div class="modal-overlay" id="notes-modal">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('notes-modal')">âœ•</button>
+      <div class="modal-title">📚 Quick Study Notes</div>
+      <div class="modal-subtitle">Tap a topic to expand reference notes</div>
+      <div class="notes-grid" id="notes-grid">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== NAVBAR ===== -->
+  <nav class="navbar" id="navbar" style="z-index:1100;">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-icon">🧠</div>
+      <div class="nav-logo-text">
+        <div class="nav-logo-name">BrainyBot</div>
+        <div class="nav-logo-subtitle">Adaptive Intelligence</div>
+      </div>
+    </a>
+
+    <ul class="nav-links" id="nav-links">
+      <li><a href="dashboard.html" class="nav-link"><span class="nav-icon">📊</span> Dashboard</a></li>
+      <li><a href="course-c.html" class="nav-link active"><span class="nav-icon">🤖</span> AI Tutor</a></li>
+      <li><a href="profile.html" class="nav-link"><span class="nav-icon">👤</span> Profile</a></li>
+    </ul>
+
+    <div class="nav-actions">
+      <div class="nav-user">
+        <span class="nav-welcome">Welcome, <span id="nav-welcome-name">Student</span></span>
+        <div class="nav-avatar" id="nav-avatar" title="Profile">S</div>
+        <button class="btn-logout" id="logout-btn" title="Sign out">⎋ Logout</button>
+      </div>
+    </div>
+    <button class="nav-hamburger" id="hamburger-btn" aria-label="Menu">☰</button>
+  </nav>
+
+  <!-- ===== SANDBOX LAYOUT ===== -->
+  <div class="sandbox-container">
+    
+    <!-- LEFT: Code Editor -->
+    <div class="editor-section">
+      <div class="editor-header">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="color:var(--cyan); font-size:0.8rem; font-weight:700;">main.c</span>
+          <span class="badge badge-new" style="font-size:0.6rem;">C Language</span>
+        </div>
+        <div class="editor-actions" style="display:flex; gap:8px;">
+          <button class="btn btn-ghost btn-sm" onclick="Toast.info('Auto-save', 'Changes saved to BrainyBot Cloud.')" style="padding:4px 8px;">💾 Save</button>
+          <button class="btn btn-sm" onclick="toggleGhostCursor()" style="background:rgba(251,191,36,0.15);color:#fcd34d;border:1px solid rgba(251,191,36,0.4);padding:4px 12px;border-radius:12px;">🤝 Invite Peer</button>
+          <button class="btn btn-sm" onclick="toggleVoiceCode()" id="voice-code-btn" style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.4);padding:4px 12px;border-radius:12px;">🎙️ Echo Dictate</button>
+          <button class="btn btn-sm" onclick="toggleBiometrics()" id="bio-toggle-btn" style="background:rgba(34,211,238,0.15);color:#22d3ee;border:1px solid rgba(34,211,238,0.4);padding:4px 12px;border-radius:12px;">👁️ Biometrics</button>
+          <button class="btn btn-sm" onclick="scanCode()" style="background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.4);padding:4px 12px;border-radius:12px;">🔍 AI Scan</button>
+          <button class="btn btn-primary btn-sm" onclick="runCode()" style="padding:4px 12px;">▶ Run Code</button>
+        </div>
+      </div>
+      
+      <div class="code-area-wrapper" style="position:relative;">
+        <div class="ghost-cursor" id="ghost-cursor">
+          <svg width="14" height="18" viewBox="0 0 14 18" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 1L6.5 17L8.5 10.5L13.5 7L1 1Z" fill="#fbbf24" stroke="#ffffff" stroke-width="1.5"/></svg>
+          <div class="ghost-label">Priya 👻</div>
+        </div>
+        <div class="line-numbers" id="line-numbers">
+          1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14<br>15
+        </div>
+        <textarea class="real-editor" id="code-editor" spellcheck="false">#include <stdio.h>
+
+int main() {
+    // Problem: Calculate sum of first N numbers
+    int n = 10;
+    int sum = 0;
+    
+    for(int i = 1; i <= n; i++) {
+        sum += i;
+    }
+    
+    printf("Sum of first %d numbers is: %d\n", n, sum);
+    
+    return 0;
+}</textarea>
+      </div>
+
+      <div class="editor-footer">
+        <span style="color:var(--text-muted); font-size:0.7rem;">UTF-8</span>
+        <span style="color:var(--text-muted); font-size:0.7rem;">Tab Size: 4</span>
+        <span id="editor-status" style="color:var(--green-neon); font-size:0.7rem; margin-left:auto;">Ready</span>
+      </div>
+      
+      <!-- Time Machine Slider -->
+      <div style="background:rgba(0,0,0,0.5); padding:10px 16px; border-top:1px solid rgba(255,255,255,0.05); display:flex; align-items:center; gap:12px;">
+        <span style="font-size:1.2rem;">⏪</span>
+        <div style="flex:1;">
+          <div style="display:flex; justify-content:space-between; font-size:0.65rem; color:var(--text-muted); margin-bottom:4px;">
+            <span>Past</span><span>Now</span>
+          </div>
+          <input type="range" id="time-machine-slider" min="0" max="100" value="100" style="width:100%; accent-color:var(--cyan); height:4px; background:rgba(255,255,255,0.1); border-radius:2px; appearance:none;" oninput="scrubTimeMachine(this.value)">
+        </div>
+        <span style="font-size:0.75rem; color:var(--text-secondary); font-weight:600;">Time Machine</span>
+      </div>
+    </div>
+
+    <!-- RIGHT: Lesson & AI -->
+    <div class="lesson-section">
+      <div class="lesson-content">
+        <div class="reveal">
+          <h1 style="font-size:1.8rem; margin-bottom:12px;">Module 1: <span class="text-gradient">C Basics</span></h1>
+          <p style="color:var(--text-secondary); line-height:1.6; margin-bottom:20px;">
+            In this lesson, we explore how to use loops to aggregate data. Look at the code on the left. We are using a <code>for</code> loop to calculate the sum of numbers.
+          </p>
+          
+          <div style="background:rgba(255,255,255,0.03); border-radius:16px; padding:20px; border:1px solid rgba(255,255,255,0.08); margin-bottom:24px;">
+            <h4 style="color:var(--cyan); margin-bottom:10px;">🎯 Challenge</h4>
+            <p style="font-size:0.9rem;">Modify the code to calculate the <strong>Factorial</strong> of N instead of the sum. Use the same loop structure!</p>
+          </div>
+
+          <div style="display:flex; gap:10px; margin-bottom:30px; flex-wrap:wrap;">
+            <button class="btn btn-ghost btn-sm" onclick="openNotes()">📚 Reference Notes</button>
+            <button class="btn btn-ghost btn-sm" onclick="openQuiz()">📝 Start Quiz</button>
+            <button class="btn btn-sm" onclick="openXRay()" style="background:rgba(34,211,238,0.1); border:1px solid rgba(34,211,238,0.4); color:var(--cyan);">🩻 X-Ray Visualizer</button>
+          </div>
+        </div>
+
+        <div class="divider" style="margin-bottom:24px;"></div>
+
+        <!-- Integrated AI Terminal -->
+        <div class="reveal">
+          <div class="section-header" style="margin-bottom:12px;">
+            <h3>🤖 BrainyBot Assistant</h3>
+            <span class="badge badge-new" style="background:rgba(34,197,94,0.1); border-color:rgba(34,197,94,0.2); color:#22c55e;">Socratic Hint Mode</span>
+          </div>
+          
+          <div class="terminal-panel" id="main-terminal" style="height:350px;">
+            <div class="scan-line"></div>
+            <div class="terminal-header">
+              <div class="terminal-dots">
+                <div class="terminal-dot t-dot-red"></div>
+                <div class="terminal-dot t-dot-yellow"></div>
+                <div class="terminal-dot t-dot-green"></div>
+              </div>
+              <div class="terminal-title">BrainyBot Chat — Context: main.c</div>
+            </div>
+            <div class="terminal-output" id="terminal-output" style="font-size:0.75rem;"></div>
+            <div class="terminal-input-area">
+              <div class="terminal-input-row">
+                <span class="terminal-prompt-symbol">&gt;</span>
+                <input id="terminal-input" class="terminal-input" type="text" placeholder="Stuck? Ask BrainyBot for a hint..." />
+                <button class="terminal-send-btn" id="terminal-send-btn">⚡</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Terminal Button -->
+  <button class="open-terminal-btn" id="open-terminal-btn" title="Open AI Assistant" style="z-index:800;">🤖</button>
+  <div class="open-terminal-tooltip">Open AI Terminal</div>
+
+  <!-- Floating Terminal Overlay -->
+  <div class="terminal-panel terminal-overlay" id="terminal-overlay" style="z-index:800;">
+    <div class="scan-line"></div>
+    <div class="terminal-header">
+      <div class="terminal-dots">
+        <div class="terminal-dot t-dot-red"></div>
+        <div class="terminal-dot t-dot-yellow"></div>
+        <div class="terminal-dot t-dot-green"></div>
+      </div>
+      <div class="terminal-title">EduAI — Quick AI Terminal</div>
+      <div class="terminal-actions">
+        <button class="terminal-btn clear-btn">âŒ« Clear</button>
+        <button class="terminal-btn" onclick="document.getElementById('open-terminal-btn').click()">âœ•</button>
+      </div>
+    </div>
+    <div class="terminal-output"></div>
+    <div class="terminal-input-area">
+      <div class="terminal-suggestions">
+        <span class="suggestion-chip">loop in C</span>
+        <span class="suggestion-chip">recursion</span>
+        <span class="suggestion-chip">OOP concepts</span>
+        <span class="suggestion-chip">sorting</span>
+      </div>
+      <div class="terminal-input-row" style="position:relative;">
+        <span class="terminal-prompt-symbol">&gt;</span>
+        <input class="terminal-input" type="text" placeholder="Ask AI..." autocomplete="off"/>
+        <button class="terminal-send-btn">⚡ Ask</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- X-RAY VISUALIZER MODAL -->
+  <div class="modal-overlay" id="xray-modal">
+    <div class="modal-box" style="max-width:800px;">
+      <button class="modal-close" onclick="closeModal('xray-modal')">✕</button>
+      <div class="modal-title">🩻 X-Ray Execution Visualizer</div>
+      <div class="modal-subtitle">Live view of memory & pointer execution for your code.</div>
+      
+      <div style="display:flex; gap:20px; background:rgba(0,0,0,0.4); border-radius:12px; border:1px solid rgba(255,255,255,0.05); padding:20px;">
+        <!-- Code Execution Step -->
+        <div style="flex:1;">
+          <h4 style="color:var(--cyan); margin-bottom:12px;">Instruction Stack</h4>
+          <div style="font-family:'JetBrains Mono', monospace; font-size:0.85rem; line-height:1.8; color:var(--text-secondary);">
+            <div style="padding:4px; border-radius:4px; margin-bottom:4px;">1. <span style="color:#c084fc;">int</span> main() {</div>
+            <div style="padding:4px; border-radius:4px; margin-bottom:4px;">2. &nbsp;&nbsp;<span style="color:#c084fc;">int</span> n = <span style="color:var(--yellow);">10</span>;</div>
+            <div style="padding:4px; border-radius:4px; margin-bottom:4px;">3. &nbsp;&nbsp;<span style="color:#c084fc;">int</span> sum = <span style="color:var(--yellow);">0</span>;</div>
+            <div style="padding:4px; border-radius:4px; margin-bottom:4px; background:rgba(34,211,238,0.15); border-left:2px solid var(--cyan); color:var(--text-primary); font-weight:bold;">4. &nbsp;&nbsp;<span style="color:#f472b6;">for</span>(int i=1; i<=n; i++) {</div>
+            <div style="padding:4px; border-radius:4px; margin-bottom:4px;">5. &nbsp;&nbsp;&nbsp;&nbsp;sum += i;</div>
+            <div style="padding:4px; border-radius:4px; margin-bottom:4px;">6. &nbsp;&nbsp;}</div>
+          </div>
+        </div>
+        
+        <!-- Memory State -->
+        <div style="flex:1;">
+          <h4 style="color:var(--green-neon); margin-bottom:12px;">Memory Allocation (RAM)</h4>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-family:'JetBrains Mono'; font-size:0.8rem; color:var(--text-muted);">0x7ffe...a1</span>
+              <div><span style="color:#c084fc; font-weight:600; font-size:0.9rem;">n</span> <span style="color:var(--text-secondary);">=</span></div>
+              <div style="background:rgba(251,191,36,0.1); border:1px solid rgba(251,191,36,0.4); color:#fbbf24; padding:2px 10px; border-radius:4px; font-family:'JetBrains Mono';">10</div>
+            </div>
+            
+            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-family:'JetBrains Mono'; font-size:0.8rem; color:var(--text-muted);">0x7ffe...a5</span>
+              <div><span style="color:#c084fc; font-weight:600; font-size:0.9rem;">sum</span> <span style="color:var(--text-secondary);">=</span></div>
+              <div style="background:rgba(34,211,238,0.1); border:1px solid rgba(34,211,238,0.4); color:var(--cyan); padding:2px 10px; border-radius:4px; font-family:'JetBrains Mono';" id="xray-sum-val">0</div>
+            </div>
+
+            <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:10px; display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-family:'JetBrains Mono'; font-size:0.8rem; color:var(--text-muted);">0x7ffe...a9</span>
+              <div><span style="color:#c084fc; font-weight:600; font-size:0.9rem;">i</span> <span style="color:var(--text-secondary);">=</span></div>
+              <div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.4); color:#22c55e; padding:2px 10px; border-radius:4px; font-family:'JetBrains Mono';" id="xray-i-val">1</div>
+            </div>
+          </div>
+          <div style="margin-top:20px; text-align:center;">
+            <button class="btn btn-sm" onclick="stepXRay()" style="background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.3);">⏭ Step Forward</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BIOMETRIC WIDGET -->
+  <div class="biometric-widget" id="bio-widget">
+    <div class="bio-header">
+      <span>Live Emotion Scan</span>
+      <span style="color:var(--green-neon);">● REC</span>
+    </div>
+    <div class="bio-cam-area">
+      <video id="bio-video" autoplay muted playsinline></video>
+      <div class="bio-overlay"></div>
+      <div class="bio-scanner"></div>
+    </div>
+    <div class="bio-stats">
+      <div class="bio-stat-row"><span>State:</span><span class="bio-value" id="bio-state">Focused</span></div>
+      <div class="bio-stat-row"><span>Cognitive Load:</span><span class="bio-value">Normal</span></div>
+      <div class="bio-stat-row"><span>Heart Rate (Est):</span><span class="bio-value">72 bpm</span></div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/notifications.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ai-terminal.js"></script>
+
+  <script>
+  // ===== AI CODE SCANNER (Complexity & Bugs) =====
+  function scanCode() {
+    const editor = document.getElementById('code-editor');
+    const status = document.getElementById('editor-status');
+    const output = document.getElementById('terminal-output');
+    if (!editor || !status || !output) return;
+
+    const code = editor.value;
+    status.textContent = 'Scanning...';
+    status.style.color = '#c084fc';
+    
+    output.innerHTML = '';
+    const addOut = (text, cls='t-response') => {
+      const d = document.createElement('div');
+      d.className = 't-line ' + cls;
+      d.textContent = text;
+      output.appendChild(d);
+      output.scrollTop = output.scrollHeight;
+    };
+
+    addOut('── BrainyBot AI Scanner ──────────', 't-system');
+    addOut('> Analyzing structural complexity...', 't-system');
+    
+    setTimeout(() => {
+      if (code.includes('for(') || code.includes('for ')) {
+        if (code.includes('for') && code.lastIndexOf('for') !== code.indexOf('for')) {
+           addOut('⚙️ Time Complexity: O(n²) detected (Nested loops).', 't-info');
+        } else {
+           addOut('⚙️ Time Complexity: O(n) detected (Linear loop).', 't-info');
+        }
+      } else {
+        addOut('⚙️ Time Complexity: O(1) detected (Constant time).', 't-info');
+      }
+      
+      addOut('💾 Memory Complexity: O(1) detected.', 't-info');
+      addOut('', 't-empty');
+
+      if (!code.includes('return') && code.includes('int main')) {
+        addOut('⚠️ Warning: main() is missing a return statement.', 't-error');
+      } else if (code.includes('factorial') || code.includes('fact')) {
+        addOut('✅ Logic Check: Factorial implementation looks solid.', 't-success');
+      } else {
+        addOut('✅ Syntax Check: No major issues found.', 't-success');
+      }
+
+      addOut('', 't-empty');
+      addOut('💡 AI Suggestion: Try adding boundary checks for n < 0.', 't-thinking');
+      
+      status.textContent = 'Scan Complete';
+      status.style.color = 'var(--cyan)';
+      Toast.ai('Scan Complete', 'Check the terminal for AI feedback.');
+    }, 1200);
+  }
+
+  // ===== BIOMETRIC EMOTION CAM =====
+  let bioStream = null;
+  async function toggleBiometrics() {
+    const widget = document.getElementById('bio-widget');
+    const video = document.getElementById('bio-video');
+    const btn = document.getElementById('bio-toggle-btn');
+    
+    if (widget.classList.contains('active')) {
+      widget.classList.remove('active');
+      btn.style.background = 'rgba(34,211,238,0.15)';
+      if (bioStream) { bioStream.getTracks().forEach(t => t.stop()); bioStream = null; }
+      return;
+    }
+
+    try {
+      bioStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = bioStream;
+      widget.classList.add('active');
+      btn.style.background = 'rgba(34,211,238,0.4)';
+      Toast.info('Biometrics Active', 'Facial analysis engine online.');
+      
+      // Simulate dynamic emotion changes based on typing
+      document.getElementById('code-editor').addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace') {
+          if(Math.random() > 0.8) {
+            document.getElementById('bio-state').textContent = 'Frustrated ⚠️';
+            document.getElementById('bio-state').className = 'bio-value alert';
+          }
+        } else {
+          document.getElementById('bio-state').textContent = 'Focused';
+          document.getElementById('bio-state').className = 'bio-value';
+        }
+      });
+    } catch(err) {
+      Toast.error('Camera Denied', 'Please allow camera access for emotion tracking.');
+    }
+  }
+
+  // ===== ECHO VOICE-TO-CODE =====
+  let recognition;
+  function toggleVoiceCode() {
+    const btn = document.getElementById('voice-code-btn');
+    const editor = document.getElementById('code-editor');
+    
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      Toast.error('Not Supported', 'Voice dictation requires Chrome/Edge.');
+      return;
+    }
+    
+    if (btn.classList.contains('listening')) {
+      recognition.stop();
+      return;
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRec();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    
+    recognition.onstart = () => {
+      btn.classList.add('listening');
+      btn.style.background = 'rgba(239,68,68,0.2)';
+      btn.style.color = '#f87171';
+      btn.style.borderColor = '#ef4444';
+      btn.innerHTML = '🛑 Listening...';
+      Toast.info('Listening', 'Speak your code logic now.');
+    };
+    
+    recognition.onresult = (e) => {
+      const transcript = e.results[0][0].transcript;
+      Toast.success('Voice Captured', transcript);
+      
+      // Simulate AI converting voice to code
+      const currentCode = editor.value;
+      const insertion = `\n    // AI Generated from Voice: "${transcript}"\n    printf("Echo output\\n");\n`;
+      editor.value = currentCode.replace('return 0;', insertion + '    return 0;');
+    };
+    
+    recognition.onend = () => {
+      btn.classList.remove('listening');
+      btn.style.background = 'rgba(59,130,246,0.15)';
+      btn.style.color = '#60a5fa';
+      btn.style.borderColor = 'rgba(59,130,246,0.4)';
+      btn.innerHTML = '🎙️ Echo Dictate';
+    };
+    
+    recognition.start();
+  }
+
+  // ===== CODE RUNNER — Smart Output Engine =====
+  function runCode() {
+    const editor = document.getElementById('code-editor');
+    const status = document.getElementById('editor-status');
+    const output = document.getElementById('terminal-output');
+    if (!editor || !status || !output) return;
+
+    const code = editor.value.trim();
+    status.textContent = 'Compiling...';
+    status.style.color = 'var(--cyan)';
+
+    // Clear output
+    output.innerHTML = '';
+    const addOut = (text, cls='t-response') => {
+      const d = document.createElement('div');
+      d.className = 't-line ' + cls;
+      d.textContent = text;
+      output.appendChild(d);
+      output.scrollTop = output.scrollHeight;
+    };
+
+    setTimeout(() => {
+      status.textContent = 'Running...';
+      status.style.color = 'var(--yellow)';
+      setTimeout(() => {
+        addOut('── BrainyBot Executor ──────────────', 't-system');
+        addOut('> Compiling: main.c', 't-system');
+        addOut('> Execution started...', 't-system');
+        addOut('', 't-empty');
+
+        // Smart output simulation based on code content
+        try {
+          if (code.includes('printf') || code.includes('cout') || code.includes('print')) {
+            // Extract printf/print strings for realistic output
+            const printfMatches = code.match(/printf\s*\(\s*"([^"]+)"/g) || [];
+            const coutMatches   = code.match(/cout\s*<<\s*"([^"]+)"/g) || [];
+            const pythonMatches = code.match(/print\s*\(\s*["']([^"']+)["']/g) || [];
+
+            if (printfMatches.length) {
+              printfMatches.forEach(m => {
+                let txt = m.replace(/printf\s*\(\s*"/,'').replace(/"/,'');
+                // Replace common format specifiers with sample values
+                txt = txt.replace(/%d/g,'55').replace(/%s/g,'Hello').replace(/%f/g,'3.14').replace(/\\n/g,'').replace(/%c/g,'A');
+                addOut(txt, 't-success');
+              });
+            } else if (coutMatches.length) {
+              coutMatches.forEach(m => {
+                let txt = m.replace(/cout\s*<<\s*"/,'').replace(/"/,'');
+                addOut(txt, 't-success');
+              });
+            } else if (pythonMatches.length) {
+              pythonMatches.forEach(m => {
+                let txt = m.replace(/print\s*\(\s*["']/,'').replace(/["']/,'');
+                addOut(txt, 't-success');
+              });
+            } else {
+              // Generic output based on detected patterns
+              if (code.includes('factorial') || code.includes('fact')) addOut('Factorial result: 3628800', 't-success');
+              else if (code.includes('fibonacci') || code.includes('fib')) addOut('Fibonacci: 0 1 1 2 3 5 8 13 21 34', 't-success');
+              else if (code.includes('sum')) addOut('Sum of first 10 numbers: 55', 't-success');
+              else if (code.includes('sort')) addOut('Sorted array: 1 3 5 7 9 11 15', 't-success');
+              else if (code.includes('hello') || code.includes('Hello')) addOut('Hello, World!', 't-success');
+              else addOut('Program executed successfully.', 't-success');
+            }
+          } else if (code.includes('int main') || code.includes('def ') || code.includes('public static void main')) {
+            addOut('Program compiled and executed.', 't-success');
+            addOut('Exit code: 0', 't-info');
+          } else {
+            addOut('[Note] Add printf/print statements to see output here.', 't-info');
+          }
+
+          // Check for common errors
+          if (!code.includes('return') && code.includes('int main')) {
+            addOut('[Warning] main() has no return statement.', 't-thinking');
+          }
+
+        } catch(err) {
+          addOut('Runtime Error: ' + err.message, 't-error');
+        }
+
+        addOut('', 't-empty');
+        addOut('── Execution Complete ──────────────', 't-system');
+
+        status.textContent = '✓ Done';
+        status.style.color = 'var(--green-neon)';
+        Toast.success('✓ Code Executed', 'Output shown in terminal below.');
+        if (typeof XP !== 'undefined') XP.add(15, 'Ran code!');
+      }, 900);
+    }, 600);
+  }
+
+  // ===== LOGOUT =====
+  function doLogout() {
+    localStorage.removeItem('eduai_user');
+    Toast.info('Logged out', 'See you soon! 👋');
+    setTimeout(() => { window.location.href = 'auth.html'; }, 900);
+  }
+
+
+  // ===== NAV ACTIVE =====
+  function setActiveNav(el) {
+    document.querySelectorAll('.nav-link').forEach(a => a.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  // ===== SCROLL =====
+  function scrollToSection(id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ===== MODALS =====
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  document.querySelectorAll('.modal-overlay').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+  });
+
+  // ===== LANGUAGE SELECT =====
+  function selectLanguage(lang) {
+    const colors = { C:'#3b82f6', 'C++':'#8b5cf6', Java:'#f59e0b', Python:'#10b981' };
+    Toast.ai(`${lang} Selected`, `AI tutor preloaded for ${lang}!`);
+    scrollToSection('ai-tutor');
+    setTimeout(() => {
+      if (window.aiTerminal?.input) {
+        window.aiTerminal.input.value = `Tell me about ${lang} programming`;
+        window.aiTerminal.input.focus();
+      }
+    }, 600);
+  }
+
+  // ===== QUIZ SYSTEM =====
+  const QUIZ_QUESTIONS = [
+    { q: "What does 'int *ptr' declare in C?", opts: ["An integer variable", "A pointer to an integer", "An array of integers", "A function returning int"], ans: 1, exp: "int *ptr declares a pointer variable that stores the memory address of an integer." },
+    { q: "What is the time complexity of Binary Search?", opts: ["O(n)", "O(nÂ²)", "O(log n)", "O(n log n)"], ans: 2, exp: "Binary Search halves the search space each time, giving O(log n) time complexity." },
+    { q: "Which data structure follows LIFO order?", opts: ["Queue", "Array", "Stack", "Linked List"], ans: 2, exp: "Stack follows Last In, First Out (LIFO). The last item pushed is the first to be popped." },
+    { q: "What is a base case in recursion?", opts: ["The first recursive call", "The condition that stops recursion", "The return value", "The function signature"], ans: 1, exp: "The base case is the stopping condition in recursion. Without it, the function calls itself infinitely." },
+    { q: "In OOP, what is Encapsulation?", opts: ["Hiding data inside a class", "Creating subclasses", "Having multiple forms", "Abstracting complexity"], ans: 0, exp: "Encapsulation bundles data and methods together, hiding internal state from outside access." },
+    { q: "Which sorting algorithm has best average-case O(n log n)?", opts: ["Bubble Sort", "Insertion Sort", "Merge Sort", "Selection Sort"], ans: 2, exp: "Merge Sort consistently achieves O(n log n) in all cases by divide-and-conquer." },
+    { q: "What does SQL SELECT do?", opts: ["Inserts data", "Deletes records", "Retrieves data from a table", "Creates a new table"], ans: 2, exp: "SELECT is used to query and retrieve data from one or more database tables." },
+    { q: "What is a Deadlock in OS?", opts: ["A virus attack", "When all processes are running", "When processes block each other waiting for resources", "A memory leak"], ans: 2, exp: "Deadlock occurs when two or more processes are permanently blocked, each waiting for a resource held by the other." },
+    { q: "In Python, what does 'len([1,2,3])' return?", opts: ["[1,2,3]", "1", "3", "Error"], ans: 2, exp: "len() returns the number of items in a list. [1,2,3] has 3 elements, so len() returns 3." },
+    { q: "What is a linked list's advantage over arrays?", opts: ["Random access", "Better cache performance", "Dynamic size allocation", "Faster search"], ans: 2, exp: "Linked lists can grow and shrink dynamically without pre-allocated fixed size, unlike arrays." },
+  ];
+
+  let quizState = { current: 0, score: 0, answered: false, total: 0 };
+
+  function openQuiz() {
+    const shuffled = [...QUIZ_QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 5);
+    quizState = { current: 0, score: 0, answered: false, questions: shuffled };
+    renderQuiz();
+    openModal('quiz-modal');
+  }
+
+  function renderQuiz() {
+    const qs = quizState.questions;
+    const idx = quizState.current;
+    if (idx >= qs.length) { renderQuizScore(); return; }
+    const q = qs[idx];
+    const pct = (idx / qs.length) * 100;
+    document.getElementById('quiz-content').innerHTML = `
+      <div class="modal-title">📝 Quick Quiz — CSE Topics</div>
+      <div class="modal-subtitle">Question ${idx+1} of ${qs.length}</div>
+      <div class="quiz-progress-bar"><div class="quiz-progress-fill" style="width:${pct}%"></div></div>
+      <div class="quiz-question-num">Q${idx+1} / ${qs.length}</div>
+      <div class="quiz-question">${q.q}</div>
+      <div class="quiz-options" id="quiz-opts">
+        ${q.opts.map((o,i) => `<button class="quiz-option" onclick="answerQuiz(${i})">${String.fromCharCode(65+i)}. ${o}</button>`).join('')}
+      </div>
+      <div class="quiz-explanation" id="quiz-exp">ðŸ’¡ ${q.exp}</div>
+      <div class="quiz-nav">
+        <span style="font-size:0.82rem;color:var(--text-muted)">Score: <strong style="color:var(--cyan)">${quizState.score}</strong></span>
+        <button class="btn btn-primary btn-sm" id="next-btn" onclick="nextQuestion()" style="display:none">Next â†’</button>
+      </div>
+    `;
+    quizState.answered = false;
+  }
+
+  function answerQuiz(selectedIdx) {
+    if (quizState.answered) return;
+    quizState.answered = true;
+    const q = quizState.questions[quizState.current];
+    const opts = document.querySelectorAll('.quiz-option');
+    opts.forEach(o => o.disabled = true);
+    opts[selectedIdx].classList.add(selectedIdx === q.ans ? 'correct' : 'wrong');
+    opts[q.ans].classList.add('correct');
+    document.getElementById('quiz-exp').classList.add('show');
+    if (selectedIdx === q.ans) {
+      quizState.score++;
+      Toast.success('Correct! ✅', 'Great job!');
+    } else {
+      Toast.error('Wrong âŒ', `The correct answer was: ${q.opts[q.ans]}`);
+    }
+    document.getElementById('next-btn').style.display = 'inline-flex';
+  }
+
+  function nextQuestion() {
+    quizState.current++;
+    renderQuiz();
+  }
+
+  function renderQuizScore() {
+    const total = quizState.questions.length;
+    const score = quizState.score;
+    const pct = Math.round((score / total) * 100);
+    const emoji = pct >= 80 ? 'ðŸŽ‰' : pct >= 60 ? 'ðŸ‘' : 'ðŸ’ª';
+    const msg = pct >= 80 ? 'Excellent work!' : pct >= 60 ? 'Good job! Practice more.' : 'Keep studying!';
+    document.getElementById('quiz-content').innerHTML = `
+      <div class="quiz-score-display">
+        <div class="quiz-score-ring">
+          <div>${score}/${total}</div>
+          <div class="score-label">${pct}%</div>
+        </div>
+        <div class="modal-title">${emoji} ${msg}</div>
+        <div class="modal-subtitle">You answered ${score} out of ${total} questions correctly.</div>
+        <div style="display:flex;gap:12px;justify-content:center;margin-top:24px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="openQuiz()">ðŸ” Try Again</button>
+          <button class="btn btn-ghost" onclick="closeModal('quiz-modal');scrollToSection('ai-tutor')">🤖 Study with AI</button>
+        </div>
+      </div>
+    `;
+    // Update score display
+    const stored = JSON.parse(localStorage.getItem('eduai_user') || '{}');
+    const best = Math.max(stored.bestScore || 0, score);
+    stored.bestScore = best;
+    localStorage.setItem('eduai_user', JSON.stringify(stored));
+    document.getElementById('quiz-score').textContent = score;
+    document.getElementById('p-quiz').textContent = best;
+    if (pct >= 80) launchConfetti();
+  }
+
+  // ===== STUDY NOTES =====
+  const NOTES_DATA = [
+    { icon: 'ðŸ”„', title: 'Loops in C', sub: 'for, while, do-while', content: `// FOR LOOP\nfor (int i=0; i<5; i++) {\n    printf("%d ", i);  // 0 1 2 3 4\n}\n\n// WHILE LOOP\nint n = 3;\nwhile (n > 0) {\n    printf("%d\\n", n--);\n}\n\n// DO-WHILE (runs at least once)\ndo {\n    printf("runs!\\n");\n} while (0);` },
+    { icon: 'â™»ï¸', title: 'Recursion', sub: 'base case + recursive call', content: `// FACTORIAL\nint fact(int n) {\n    if (n <= 1) return 1;     // base case\n    return n * fact(n-1);     // recursive call\n}\n// fact(5) = 5*4*3*2*1 = 120\n\n// FIBONACCI\nint fib(int n) {\n    if (n <= 1) return n;\n    return fib(n-1) + fib(n-2);\n}` },
+    { icon: 'ðŸ“¦', title: 'Arrays & Pointers', sub: 'memory, indexing', content: `int arr[5] = {10,20,30,40,50};\nint *ptr = arr;  // pointer to arr[0]\n\nprintf("%d", arr[2]);   // 30\nprintf("%d", *(ptr+2)); // 30 (same!)\n\n// 2D Array\nint mat[2][3] = {{1,2,3},{4,5,6}};\nprintf("%d", mat[1][2]);  // 6` },
+    { icon: '🏆—ï¸', title: 'OOP Pillars', sub: '4 principles of OOP', content: `// ENCAPSULATION: hide data\nclass Account {\nprivate:\n    double balance;\npublic:\n    void deposit(double amt) { balance+=amt; }\n    double getBalance() { return balance; }\n};\n\n// INHERITANCE\nclass Animal { void eat(){} };\nclass Dog : public Animal { void bark(){} };\n\n// POLYMORPHISM: same name, diff behavior\nvirtual void sound();  // overridden by subclass\n\n// ABSTRACTION: hide complexity` },
+    { icon: '📊', title: 'DSA Big-O Chart', sub: 'time complexities', content: `O(1)       — Array access, Hash lookup\nO(log n)   — Binary Search\nO(n)       — Linear Search, Traversal\nO(n log n) — Merge Sort, Quick Sort\nO(nÂ²)      — Bubble/Selection Sort\nO(2^n)     — Fibonacci (naive)\nO(n!)      — Permutations\n\n// Rule of thumb:\n// n=1000 â†’ O(nÂ²) = 10^6 ops (slow!)\n//         O(n log n) = 10000 ops (fast!)` },
+    { icon: 'ðŸ—„ï¸', title: 'SQL Quick Ref', sub: 'CRUD commands', content: `-- CREATE\nCREATE TABLE Students (\n    id INT PRIMARY KEY,\n    name VARCHAR(50),\n    marks FLOAT\n);\n\n-- INSERT\nINSERT INTO Students VALUES (1,'Kajal',92.5);\n\n-- SELECT\nSELECT name, marks FROM Students\nWHERE marks > 90 ORDER BY marks DESC;\n\n-- UPDATE\nUPDATE Students SET marks=95 WHERE id=1;\n\n-- DELETE\nDELETE FROM Students WHERE id=1;` },
+  ];
+
+  function openNotes() {
+    const grid = document.getElementById('notes-grid');
+    grid.innerHTML = NOTES_DATA.map((n,i) => `
+      <div class="note-card" onclick="toggleNote(${i})">
+        <div class="note-card-icon">${n.icon}</div>
+        <div class="note-card-title">${n.title}</div>
+        <div class="note-card-sub">${n.sub}</div>
+        <div class="note-content" id="note-${i}"><pre>${n.content}</pre></div>
+      </div>
+    `).join('');
+    openModal('notes-modal');
+  }
+  function toggleNote(i) {
+    const el = document.getElementById(`note-${i}`);
+    const isOpen = el.classList.contains('show');
+    document.querySelectorAll('.note-content').forEach(n => n.classList.remove('show'));
+    if (!isOpen) el.classList.add('show');
+  }
+
+  // ===== LEADERBOARD =====
+  function renderLeaderboard(userName) {
+    const players = [
+      { name: 'Arjun Sharma', score: 2840, streak: 21, color: '#f59e0b' },
+      { name: 'Priya Mehta', score: 2720, streak: 18, color: '#10b981' },
+      { name: 'Ravi Kumar', score: 2580, streak: 14, color: '#6366f1' },
+      { name: userName || 'You', score: 1960, streak: 7, color: '#a855f7', isYou: true },
+      { name: 'Sneha Patel', score: 1840, streak: 5, color: '#22d3ee' },
+    ];
+    const rankColors = ['gold','silver','bronze','',''];
+    const card = document.getElementById('leaderboard-card');
+    card.innerHTML = `
+      <div class="leaderboard-mini">
+        ${players.map((p, i) => `
+          <div class="lb-row">
+            <div class="lb-rank ${rankColors[i]}">${i+1}</div>
+            <div class="lb-avatar" style="background:${p.color}22;border:2px solid ${p.color}44;color:${p.color}">${p.name.charAt(0)}</div>
+            <div class="lb-name ${p.isYou ? 'lb-you' : ''}">${p.name}${p.isYou ? ' ðŸ‘ˆ You' : ''}</div>
+            <div class="lb-score">🔥 ${p.streak}d</div>
+            <div class="lb-badge">${p.score.toLocaleString()} pts</div>
+          </div>
+        `).join('')}
+      </div>
+      <div style="margin-top:16px;padding:12px;background:rgba(99,102,241,0.08);border-radius:10px;border:1px solid rgba(99,102,241,0.2);font-size:0.8rem;color:var(--text-secondary);text-align:center;">
+        🎯 Solve more problems and take quizzes to climb the leaderboard!
+      </div>
+    `;
+  }
+
+  // ===== AI AUTOCOMPLETE =====
+  const AI_SUGGESTIONS = [
+    'What is a loop in C?', 'Explain recursion', 'Binary search algorithm',
+    'What is OOP?', 'Stack vs Queue', 'Fix my error', 'Time complexity',
+    'Python list comprehension', 'What is a pointer?', 'Linked list operations',
+    'Bubble sort code', 'What is DBMS?', 'SQL SELECT query',
+    'What is deadlock?', 'Fibonacci in C', 'What is inheritance?',
+    'Hello world in C', 'What is an array?', 'What is a struct?',
+  ];
+  function initAutocomplete() {
+    const input = document.getElementById('terminal-input');
+    const dropdown = document.getElementById('ai-autocomplete');
+    if (!input || !dropdown) return;
+    input.addEventListener('input', () => {
+      const val = input.value.trim().toLowerCase();
+      if (val.length < 2) { dropdown.classList.remove('show'); return; }
+      const matches = AI_SUGGESTIONS.filter(s => s.toLowerCase().includes(val)).slice(0, 5);
+      if (!matches.length) { dropdown.classList.remove('show'); return; }
+      dropdown.innerHTML = matches.map(m => `
+        <div class="autocomplete-item" onclick="selectAutocomplete('${m.replace(/'/g,"\\'")}')">
+          <span class="autocomplete-icon">🤖</span>${m}
+        </div>`).join('');
+      dropdown.classList.add('show');
+    });
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#terminal-input') && !e.target.closest('#ai-autocomplete')) {
+        dropdown.classList.remove('show');
+      }
+    });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Escape') dropdown.classList.remove('show');
+    });
+  }
+  function selectAutocomplete(text) {
+    const input = document.getElementById('terminal-input');
+    if (input) { input.value = text; input.focus(); }
+    document.getElementById('ai-autocomplete')?.classList.remove('show');
+  }
+
+  // ===== CONFETTI =====
+  function launchConfetti() {
+    const colors = ['#6366f1','#a855f7','#22d3ee','#22c55e','#fbbf24'];
+    for (let i = 0; i < 60; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti-piece';
+      c.style.cssText = `
+        left: ${Math.random()*100}vw;
+        top: -10px;
+        background: ${colors[Math.floor(Math.random()*colors.length)]};
+        width: ${Math.random()*10+4}px;
+        height: ${Math.random()*10+4}px;
+        animation-delay: ${Math.random()*1.5}s;
+        animation-duration: ${Math.random()*1+1.5}s;
+        border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+      `;
+      document.body.appendChild(c);
+      c.addEventListener('animationend', () => c.remove());
+    }
+  }
+
+  // ===== INIT =====
+  document.addEventListener('DOMContentLoaded', () => {
+    // Auth guard
+    const isAdmin = localStorage.getItem('brainybot_admin_auth') === 'true';
+    const user = JSON.parse(localStorage.getItem('eduai_user') || 'null');
+    if (!user && !isAdmin) { window.location.href = 'auth.html'; return; }
+
+    const effectiveUser = user || { name: 'Instructor', email: 'admin@brainybot.edu', isAdmin: true, bestScore: 0 };
+    const name = effectiveUser.name || 'Student';
+
+    // Populate UI
+    document.getElementById('welcome-name').textContent = name;
+    document.getElementById('profile-name').textContent = name;
+    document.getElementById('profile-email').textContent = user.email || 'student@university.edu';
+    document.getElementById('profile-avatar').textContent = name.charAt(0).toUpperCase();
+    document.getElementById('nav-avatar').textContent = name.charAt(0).toUpperCase();
+    document.getElementById('nav-welcome-name').textContent = name;
+
+    // Greet time
+    const hr = new Date().getHours();
+    const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    document.getElementById('welcome-name').closest('h1').firstChild.textContent = `${greet}, `;
+
+    // Quiz score
+    if (user.bestScore) {
+      document.getElementById('quiz-score').textContent = user.bestScore;
+      document.getElementById('p-quiz').textContent = user.bestScore;
+    }
+
+    // Logout buttons — ALL of them
+    ['logout-btn', 'sidebar-logout-btn', 'profile-logout-btn'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener('click', doLogout);
+    });
+
+    // Welcome toast
+    setTimeout(() => {
+      if (user.isNew) {
+        Toast.success(`Welcome to EduAI, ${name}! ðŸŽ‰`, 'Start with the AI Terminal to explore topics.');
+        user.isNew = false;
+        localStorage.setItem('eduai_user', JSON.stringify(user));
+      } else {
+        Toast.info(`Welcome back, ${name}! 👋`, 'Your AI tutor is ready.');
+      }
+    }, 700);
+
+    // Leaderboard
+    renderLeaderboard(name);
+
+    // Autocomplete
+    initAutocomplete();
+  });
+
+  // ===== GHOST CURSOR (Collaborative Peer) =====
+  let ghostInterval;
+  function toggleGhostCursor() {
+    const ghost = document.getElementById('ghost-cursor');
+    if(ghost.classList.contains('active')) {
+      ghost.classList.remove('active');
+      Toast.info('Peer Disconnected', 'Priya left the session.');
+    } else {
+      ghost.classList.add('active');
+      Toast.success('Peer Joined', 'Priya is now viewing your code.');
+    }
+  }
+
+  // ===== TIME MACHINE (Code Rewind) =====
+  const codeHistory = [
+    "#include <stdio.h>\n\nint main() {\n    int n = 10;\n    int sum = 0;\n    \n    for(int i = 1; i <= n; i++) {\n        sum += i;\n    }\n    \n    printf(\"Sum of first %d numbers is: %d\\n\", n, sum);\n    \n    return 0;\n}",
+    "#include <stdio.h>\n\nint main() {\n    int n = 10;\n    int sum = 0;\n    \n    for(int i = 1; i <= n; i++) {\n        \n    }\n    \n    printf(\"Sum is: %d\\n\", sum);\n    \n    return 0;\n}",
+    "#include <stdio.h>\n\nint main() {\n    int n = 10;\n    int sum = 0;\n    \n    // type your loop here\n    \n    return 0;\n}",
+    "#include <stdio.h>\n\nint main() {\n    \n    return 0;\n}"
+  ];
+  function scrubTimeMachine(val) {
+    const editor = document.getElementById('code-editor');
+    if(!editor) return;
+    
+    // Map slider 0-100 to array index (0 is oldest, 100 is newest)
+    let idx = Math.floor(( (100 - val) / 100 ) * (codeHistory.length - 1));
+    idx = Math.max(0, Math.min(codeHistory.length - 1, idx));
+    
+    editor.value = codeHistory[idx];
+  }
+
+  // ===== X-RAY VISUALIZER =====
+  let xrayStep = 0;
+  function openXRay() {
+    xrayStep = 0;
+    document.getElementById('xray-i-val').textContent = '1';
+    document.getElementById('xray-sum-val').textContent = '0';
+    openModal('xray-modal');
+  }
+
+  function stepXRay() {
+    xrayStep++;
+    const iVal = document.getElementById('xray-i-val');
+    const sumVal = document.getElementById('xray-sum-val');
+    
+    // Simulate loop execution visually
+    if (xrayStep <= 10) {
+      const currentSum = parseInt(sumVal.textContent) || 0;
+      const currentI = parseInt(iVal.textContent) || 1;
+      
+      // Flash effect on update
+      sumVal.style.transition = 'all 0.1s';
+      sumVal.style.transform = 'scale(1.2)';
+      sumVal.style.background = 'var(--cyan)';
+      sumVal.style.color = '#000';
+      
+      setTimeout(() => {
+        sumVal.textContent = currentSum + currentI;
+        iVal.textContent = currentI + 1;
+        sumVal.style.transform = 'scale(1)';
+        sumVal.style.background = 'rgba(34,211,238,0.1)';
+        sumVal.style.color = 'var(--cyan)';
+      }, 150);
+      
+    } else {
+      Toast.success('Execution Complete', 'The loop has finished running.');
+    }
+  }
+
+  </script>
+<script src="js/gemini-chat.js"></script>
+</body>
+</html>
+
+
+

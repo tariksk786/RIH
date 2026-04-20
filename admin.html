@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instructor Panel — BrainyBot</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/nav.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* ===== MODAL CSS ===== */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 2000;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+    .modal-box {
+      width: 100%; max-width: 600px; background: rgba(10,15,35,0.98);
+      border: 1px solid rgba(99,102,241,0.3); border-radius: 24px; padding: 36px;
+      box-shadow: 0 40px 100px rgba(0,0,0,0.8), 0 0 60px rgba(99,102,241,0.1);
+      position: relative; max-height: 90vh; overflow-y: auto;
+    }
+    .modal-close {
+      position: absolute; top: 16px; right: 16px;
+      background: rgba(255,255,255,0.07); border: none; border-radius: 8px;
+      color: var(--text-muted); font-size: 1rem; cursor: pointer; padding: 6px 10px;
+      transition: var(--transition-fast);
+    }
+    .modal-close:hover { background: rgba(255,255,255,0.14); color: var(--text-primary); }
+    .modal-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; }
+    .modal-subtitle { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 28px; }
+
+    /* Admin Specific Styles */
+    .admin-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 24px;
+      margin-top: 24px;
+    }
+    .admin-card {
+      background: rgba(13, 18, 40, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      backdrop-filter: blur(10px);
+    }
+    .admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    .chart-container {
+      height: 300px;
+      position: relative;
+    }
+    .status-badge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .status-risk { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
+    .status-good { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.2); }
+    
+    .at-risk-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .at-risk-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(239, 68, 68, 0.1);
+    }
+    .at-risk-avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: rgba(239, 68, 68, 0.1);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; color: #f87171;
+    }
+    .at-risk-info h4 { font-size: 0.9rem; margin-bottom: 2px; }
+    .at-risk-info p { font-size: 0.75rem; color: var(--text-muted); }
+
+    .ai-control-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+    .ai-control-table th, .ai-control-table td {
+      text-align: left;
+      padding: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.85rem;
+    }
+    .ai-control-table th { color: var(--text-muted); font-weight: 600; text-transform: uppercase; font-size: 0.7rem; }
+    
+    .action-btn-sm {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      cursor: pointer;
+      background: rgba(99, 102, 241, 0.1);
+      color: var(--indigo-light);
+      border: 1px solid rgba(99, 102, 241, 0.2);
+    }
+    
+    .live-monitor {
+      height: 200px;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      background: #050b16;
+      border-radius: 8px;
+      padding: 12px;
+      color: #a3e635;
+    }
+    .log-entry { margin-bottom: 6px; }
+    .log-time { color: #64748b; }
+    .log-user { color: #22d3ee; }
+
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .heatmap-cell {
+      aspect-ratio: 1;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      text-align: center;
+      padding: 4px;
+    }
+    .lvl-1 { background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.1); }
+    .lvl-2 { background: rgba(99, 102, 241, 0.3); border: 1px solid rgba(99, 102, 241, 0.2); }
+    .lvl-3 { background: rgba(99, 102, 241, 0.5); border: 1px solid rgba(99, 102, 241, 0.3); }
+    .lvl-4 { background: rgba(99, 102, 241, 0.7); border: 1px solid rgba(99, 102, 241, 0.4); }
+    .lvl-5 { background: rgba(99, 102, 241, 0.9); border: 1px solid rgba(99, 102, 241, 0.5); }
+  </style>
+</head>
+<body class="dashboard-page">
+  <canvas id="star-canvas"></canvas>
+  <div class="cosmic-bg"><div class="blob blob-1"></div></div>
+  <div id="toast-container"></div>
+
+  <!-- Admin Auth Guard -->
+  <script>
+    if (localStorage.getItem('brainybot_admin_auth') !== 'true') {
+      window.location.replace('admin_login.html');
+    }
+  </script>
+
+  <!-- NAVBAR -->
+  <nav class="navbar" id="navbar">
+    <a href="index.html" class="nav-logo">
+      <div class="nav-logo-icon">🧠</div>
+      <div class="nav-logo-text">
+        <div class="nav-logo-name">BrainyBot</div>
+        <div class="nav-logo-subtitle">Adaptive Intel Engine</div>
+      </div>
+    </a>
+    <ul class="nav-links" id="nav-links">
+      <li><a href="admin.html" class="nav-link active"><span class="nav-icon">🛡️</span> Admin Panel</a></li>
+    </ul>
+    <div class="nav-actions">
+      <div class="nav-user">
+        <span class="nav-welcome">Instructor Mode 🛡️</span>
+        <div class="nav-avatar" style="background:linear-gradient(135deg,#ef4444,#dc2626);" id="admin-avatar">A</div>
+        <button class="btn-logout" onclick="adminLogout()">✖ Logout</button>
+      </div>
+    </div>
+  </nav>
+  <script>
+    function adminLogout() {
+      localStorage.removeItem('brainybot_admin_auth');
+      window.location.href = 'admin_login.html';
+    }
+  </script>
+
+  <div class="page-content">
+    <div class="container" style="padding-top: 40px;">
+      <div class="welcome-banner">
+        <div class="welcome-text">
+          <h1>System <span class="text-gradient">Intelligence</span> Overseer</h1>
+          <p>Real-time student performance tracking and AI behavior control.</p>
+        </div>
+        <div class="welcome-actions" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-sm" style="background:rgba(239,68,68,0.15);color:#f87171;border:1px solid rgba(239,68,68,0.3);border-radius:20px;cursor:pointer;" onclick="adminLogout()">✖ Logout</button>
+          <div class="stat-item" style="text-align:right">
+            <div class="stat-number" style="font-size:1.2rem; color:var(--green-neon);" id="active-users-count">124</div>
+            <div class="stat-label">Live Users</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-card-value">92%</div>
+          <div class="stat-card-label">Overall Engagement</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-value">14</div>
+          <div class="stat-card-label">At-Risk Students</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-value">4.8/5</div>
+          <div class="stat-card-label">AI Satisfaction</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-value">1,248</div>
+          <div class="stat-card-label">Questions Today</div>
+        </div>
+      </div>
+
+      <!-- Predictive Analytics (NEW PREMIUM FEATURE) -->
+      <div class="admin-card" style="margin-bottom:24px; background: linear-gradient(145deg, rgba(13,18,40,0.9), rgba(15,10,35,0.9)); border: 1px solid rgba(168,85,247,0.3); box-shadow: 0 0 30px rgba(168,85,247,0.1) inset;">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:1.2rem;">🔮</span> AI Predictive Risk Engine
+          </h3>
+          <span class="badge" style="background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.3);">Real-time</span>
+        </div>
+        <div style="display:flex; gap:20px; align-items:center; margin-top:10px; flex-wrap:wrap;">
+          <div style="flex:1; min-width:300px;">
+            <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;">Analyzing keystroke hesitation & error velocity...</div>
+            <div style="background:rgba(0,0,0,0.4); border-radius:12px; padding:12px; border:1px solid rgba(255,255,255,0.05); display:flex; flex-direction:column; gap:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:0.85rem; font-weight:600;"><span style="color:#fca5a5;">Rahul S.</span> — 87% Dropout Risk</span>
+                <span style="font-size:0.75rem; color:#ef4444;">Critical</span>
+              </div>
+              <div style="height:4px; background:rgba(255,255,255,0.1); border-radius:4px; overflow:hidden;">
+                <div style="height:100%; width:87%; background:linear-gradient(90deg, #f59e0b, #ef4444);"></div>
+              </div>
+              <div style="font-size:0.75rem; color:var(--text-secondary);">Pattern: Code deletion spikes after 20 mins. Recommend simplifying task.</div>
+              <button class="btn btn-sm" onclick="alertStudent('Rahul S.')" style="background:rgba(239,68,68,0.15);color:#fca5a5;border:1px solid rgba(239,68,68,0.3);width:100%;font-size:0.7rem;">⚡ Deploy Intervention</button>
+            </div>
+          </div>
+          <div style="flex:1; min-width:300px;">
+            <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:8px;">Analyzing syntax pattern stagnation...</div>
+            <div style="background:rgba(0,0,0,0.4); border-radius:12px; padding:12px; border:1px solid rgba(255,255,255,0.05); display:flex; flex-direction:column; gap:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:0.85rem; font-weight:600;"><span style="color:#fde047;">Kiran T.</span> — 62% Frustration Risk</span>
+                <span style="font-size:0.75rem; color:#f59e0b;">Warning</span>
+              </div>
+              <div style="height:4px; background:rgba(255,255,255,0.1); border-radius:4px; overflow:hidden;">
+                <div style="height:100%; width:62%; background:linear-gradient(90deg, #22d3ee, #f59e0b);"></div>
+              </div>
+              <div style="font-size:0.75rem; color:var(--text-secondary);">Pattern: Repeated syntax errors in SQL. Recommend syntax highlighting hint.</div>
+              <button class="btn btn-sm" onclick="alertStudent('Kiran T.')" style="background:rgba(245,158,11,0.15);color:#fde047;border:1px solid rgba(245,158,11,0.3);width:100%;font-size:0.7rem;">⚡ Deploy Intervention</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-grid">
+        <!-- Main Stats Column -->
+        <div class="flex-col gap-6">
+          <!-- Performance Chart -->
+          <div class="admin-card">
+            <div class="admin-header">
+              <h3>Student Performance Overview</h3>
+              <select class="btn-sm btn-ghost" style="padding:4px 8px; font-size:0.7rem;">
+                <option>Last 7 Days</option>
+                <option>Last 30 Days</option>
+              </select>
+            </div>
+            <div class="chart-container">
+              <canvas id="performanceChart"></canvas>
+            </div>
+          </div>
+
+          <!-- AI Control Panel -->
+          <div class="admin-card">
+            <div class="admin-header">
+              <h3>AI Response Logic</h3>
+              <button class="action-btn-sm" id="add-kb-btn">+ New Rule</button>
+            </div>
+            <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:12px;">Customize how BrainyBot handles specific error patterns and student queries.</p>
+            <table class="ai-control-table">
+              <thead>
+                <tr>
+                  <th>Pattern / Concept</th>
+                  <th>Adaptation Strategy</th>
+                  <th>Trust Score</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ai-kb-table-body">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- NEW: Assignment Control -->
+          <div class="admin-card" style="margin-top:24px;">
+            <div class="admin-header">
+              <h3>Adaptive Assignment Engine</h3>
+              <button class="btn btn-primary btn-sm">✨ Generate with AI</button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+              <div style="background:rgba(255,255,255,0.03); padding:16px; border-radius:12px; border:1px solid rgba(255,255,255,0.05);">
+                <div style="font-size:0.7rem; color:var(--text-muted); margin-bottom:4px;">Target Group</div>
+                <div style="font-size:0.9rem; font-weight:600;">At-Risk (C Language)</div>
+                <div style="font-size:0.65rem; color:var(--cyan); margin-top:4px;">Focus: Pointers & Memory</div>
+              </div>
+              <div style="background:rgba(255,255,255,0.03); padding:16px; border-radius:12px; border:1px solid rgba(255,255,255,0.05);">
+                <div style="font-size:0.7rem; color:var(--text-muted); margin-bottom:4px;">Complexity</div>
+                <div style="font-size:0.9rem; font-weight:600;">Adaptive (Level 2-4)</div>
+                <div style="font-size:0.65rem; color:var(--text-muted); margin-top:4px;">Syncs with BrainyBot Core</div>
+              </div>
+            </div>
+            <button class="btn btn-ghost btn-sm" style="width:100%; margin-top:16px;">Create Custom Assignment →</button>
+            </div>
+            <button class="btn btn-ghost btn-sm" style="width:100%; margin-top:16px;">Create Custom Assignment →</button>
+          </div>
+
+          <!-- PREMIUM: AI CHEATING & PLAGIARISM DETECTOR -->
+          <div class="admin-card" style="margin-top:24px; border:1px solid rgba(239,68,68,0.2); box-shadow:0 0 20px rgba(239,68,68,0.05) inset;">
+            <div class="admin-header">
+              <h3 style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:1.2rem;">🕵️‍♂️</span> Academic Integrity Scanner
+              </h3>
+              <span class="badge badge-error">2 Flags</span>
+            </div>
+            <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:12px;">Real-time AI/Copy-Paste detection across all active sessions.</p>
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              
+              <div style="background:rgba(239,68,68,0.05); border:1px solid rgba(239,68,68,0.1); border-radius:12px; padding:12px; display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                  <div style="font-size:0.85rem; font-weight:600; color:#fca5a5;">Dev P. <span style="font-size:0.7rem; color:var(--text-muted); font-weight:400;">— C. Arrays</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px;">100% code pasted instantly. 0ms typing duration.</div>
+                  <div style="font-size:0.7rem; color:#f87171; margin-top:2px;">AI Confidence: 96% (ChatGPT pattern matched)</div>
+                </div>
+                <button class="btn btn-sm" style="background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.4);" onclick="Toast.info('Action Taken', 'Warning sent to Dev P.')">Review</button>
+              </div>
+
+              <div style="background:rgba(245,158,11,0.05); border:1px solid rgba(245,158,11,0.1); border-radius:12px; padding:12px; display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                  <div style="font-size:0.85rem; font-weight:600; color:#fcd34d;">Anjali M. <span style="font-size:0.7rem; color:var(--text-muted); font-weight:400;">— Java OOP</span></div>
+                  <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px;">Stylistic anomaly detected in codebase.</div>
+                  <div style="font-size:0.7rem; color:#fbbf24; margin-top:2px;">AI Confidence: 72%</div>
+                </div>
+                <button class="btn btn-sm" style="background:rgba(245,158,11,0.15); color:#fbbf24; border:1px solid rgba(245,158,11,0.4);" onclick="Toast.info('Action Taken', 'Marked for manual review.')">Review</button>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- Sidebar Widgets -->
+        <div class="flex-col gap-6">
+          
+          <!-- Heatmap & At-Risk -->
+          <div class="admin-card">
+            <div class="admin-header">
+              <h3>At-Risk Students</h3>
+              <span class="badge badge-error">Action Required</span>
+            </div>
+            <div class="at-risk-list" id="at-risk-list" style="margin-top:16px;">
+              <!-- JS populated -->
+            </div>
+            <button class="btn btn-ghost btn-sm" style="width:100%; margin-top:16px;">View All Alerts</button>
+          </div>
+
+          <!-- Topic Heatmap -->
+          <div class="admin-card">
+            <h3>Difficulty Heatmap</h3>
+            <p style="font-size:0.7rem; color:var(--text-muted);">Darker color = Most students struggle</p>
+            <div class="heatmap-grid" id="heatmap-grid">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- PREMIUM: GLOBAL AI PERSONALITY MATRIX -->
+          <div class="admin-card">
+            <div class="admin-header">
+              <h3 style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:1.2rem;">🎛️</span> AI Tutor Matrix
+              </h3>
+            </div>
+            <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:16px;">Global override for BrainyBot's behavior.</p>
+            
+            <div style="margin-bottom:16px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-secondary); margin-bottom:6px;">
+                <span>Socratic (Hints)</span>
+                <span>Direct (Answers)</span>
+              </div>
+              <input type="range" min="1" max="100" value="20" style="width:100%; accent-color:var(--cyan); height:4px; background:rgba(255,255,255,0.1); border-radius:2px; appearance:none;" onchange="Toast.ai('Global Update', 'AI Tutor shifted to Socratic Mode')">
+            </div>
+
+            <div style="margin-bottom:16px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-secondary); margin-bottom:6px;">
+                <span>Strict Professor</span>
+                <span>Friendly Peer</span>
+              </div>
+              <input type="range" min="1" max="100" value="80" style="width:100%; accent-color:var(--indigo-light); height:4px; background:rgba(255,255,255,0.1); border-radius:2px; appearance:none;" onchange="Toast.ai('Global Update', 'AI Tone changed to Friendly Peer')">
+            </div>
+
+            <div style="margin-bottom:8px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-secondary); margin-bottom:6px;">
+                <span>Low Patience</span>
+                <span>High Patience</span>
+              </div>
+              <input type="range" min="1" max="100" value="95" style="width:100%; accent-color:#22c55e; height:4px; background:rgba(255,255,255,0.1); border-radius:2px; appearance:none;" onchange="Toast.ai('Global Update', 'AI Patience Level set to Maximum')">
+            </div>
+          </div>
+
+          <!-- Live Feed -->
+          <div class="admin-card">
+            <h3>Live Activity Feed</h3>
+            <div class="live-monitor" id="live-monitor" style="margin-top:12px;">
+              <!-- Log entries -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Intervention Modal -->
+  <div class="modal-overlay" id="intervention-modal">
+    <div class="modal-box" style="max-width:500px;">
+      <button class="modal-close" onclick="closeModal('intervention-modal')">✖</button>
+      <div class="modal-title" style="display:flex;align-items:center;gap:10px;">
+        <span style="color:var(--red);font-size:1.5rem;">⚡</span> Live Intervention
+      </div>
+      <div class="modal-subtitle">Direct override to student <span id="intervene-student-name" style="color:var(--cyan);font-weight:bold;"></span>'s session</div>
+      
+      <div class="form-group" style="margin-bottom:16px;">
+        <label class="form-label">Intervention Type</label>
+        <select class="form-input" id="intervention-type" style="width:100%;background:rgba(0,0,0,0.5);">
+          <option value="hint">Send Direct Socratic Hint</option>
+          <option value="simplify">Auto-Simplify Current Problem</option>
+          <option value="lock">Lock Code Execution (Force Reading)</option>
+        </select>
+      </div>
+      
+      <div class="form-group" style="margin-bottom:24px;">
+        <label class="form-label">Custom Message (Optional)</label>
+        <textarea class="form-input" id="intervention-msg" rows="3" placeholder="I noticed you're struggling with pointers. Try thinking about..."></textarea>
+      </div>
+      
+      <button class="submit-btn" onclick="executeIntervention()" style="background:linear-gradient(135deg, #dc2626, #991b1b); border:1px solid #ef4444;">Deploy Override →</button>
+    </div>
+  </div>
+
+  <script src="js/notifications.js"></script>
+  <script src="js/admin.js"></script>
+  <script>
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Welcome to BrainyBot — Onboarding</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/nav.css" />
+  <link rel="stylesheet" href="css/auth.css" />
+  <style>
+    .onboarding-step { display: none; }
+    .onboarding-step.active { display: block; animation: fadeIn 0.4s ease; }
+    .diag-option {
+      display: block; width: 100%; padding: 16px; margin-bottom: 12px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; color: var(--text-primary); text-align: left;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .diag-option:hover { background: rgba(99,102,241,0.1); border-color: var(--indigo); }
+    .diag-option.selected { background: var(--indigo); border-color: var(--indigo); }
+  </style>
+</head>
+<body>
+  <canvas id="star-canvas"></canvas>
+  <div class="cosmic-bg"><div class="blob blob-1"></div></div>
+  <div id="toast-container"></div>
+
+  <div class="page-content" style="max-width: 600px; margin: 40px auto;">
+    <div class="auth-card" style="padding: 40px;">
+      <div id="onboarding-content">
+        <!-- Step 1: Goal Selection -->
+        <div class="onboarding-step active" id="step-1">
+          <h2 style="margin-bottom:8px;">Welcome, <span id="user-name">Explorer</span>!</h2>
+          <p style="color:var(--text-muted); margin-bottom:32px;">Let's personalize BrainyBot for your success.</p>
+          
+          <label class="form-label">What is your primary goal?</label>
+          <button class="diag-option" onclick="setGoal('job')">🚀 Get a Job in Tech</button>
+          <button class="diag-option" onclick="setGoal('academic')">🎓 Master my CSE Curriculum</button>
+          <button class="diag-option" onclick="setGoal('hobby')">🛠️ Build my own projects</button>
+        </div>
+
+        <!-- Step 2: Diagnostic Test -->
+        <div class="onboarding-step" id="step-2">
+          <h2 style="margin-bottom:8px;">Diagnostic Test</h2>
+          <p style="color:var(--text-muted); margin-bottom:24px;">Question <span id="q-num">1</span> of 10</p>
+          <div id="quiz-area">
+            <h3 id="quiz-q" style="margin-bottom:20px;">What is the time complexity of a binary search?</h3>
+            <div id="quiz-opts">
+               <!-- Options -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Success -->
+        <div class="onboarding-step" id="step-3">
+          <div style="text-align:center;">
+            <div style="font-size:4rem; margin-bottom:20px;">✨</div>
+            <h2>Profile Optimized!</h2>
+            <p style="color:var(--text-muted); margin-bottom:32px;">BrainyBot has calculated your skill vector and personalized your path.</p>
+            <button class="btn btn-primary btn-lg" style="width:100%" onclick="window.location.href='dashboard.html'">Go to Dashboard</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/notifications.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    let onboardingData = { goal: '', skill: 'beginner', score: 0 };
+    
+    function setGoal(goal) {
+        onboardingData.goal = goal;
+        nextStep(2);
+        startQuiz();
+    }
+
+    function nextStep(n) {
+        document.querySelectorAll('.onboarding-step').forEach(s => s.classList.remove('active'));
+        document.getElementById(`step-${n}`).classList.add('active');
+    }
+
+    const QLIST = [
+        { q: "What does 'int *p' mean in C?", opts: ["Pointer p", "Integer p", "p is a function", "Error"], ans: 0 },
+        { q: "What is 2 + '2' in JavaScript?", opts: ["4", "22", "Error", "undefined"], ans: 1 },
+        { q: "Which data structure is LIFO?", opts: ["Queue", "Stack", "Array", "Graph"], ans: 1 },
+        { q: "What is an ID selector in CSS?", opts: [".name", "#name", "*name", "@name"], ans: 1 },
+        { q: "Big O for accessing Array by index?", opts: ["O(n)", "O(log n)", "O(1)", "O(n^2)"], ans: 2 },
+        { q: "What is the result of 'typeof null' in JS?", opts: ["null", "undefined", "object", "string"], ans: 2 },
+        { q: "Which SQL command is used to remove all records?", opts: ["DELETE", "TRUNCATE", "DROP", "REMOVE"], ans: 1 },
+        { q: "In OOP, what is 'Method Overriding'?", opts: ["Changing parameters", "Changing implementation", "Multiple methods with same name", "Hiding data"], ans: 1 },
+        { q: "What is a 'deadlock' in OS?", opts: ["System crash", "Waiting for resource", "Circular wait of processes", "Memory leak"], ans: 2 },
+        { q: "Which sorting algorithm is fastest on average?", opts: ["Bubble Sort", "Insertion Sort", "Selection Sort", "Quick Sort"], ans: 3 }
+    ];
+
+    let curQ = 0;
+
+    function startQuiz() {
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        const q = QLIST[curQ];
+        document.getElementById('q-num').textContent = curQ + 1;
+        document.getElementById('quiz-q').textContent = q.q;
+        document.getElementById('quiz-opts').innerHTML = q.opts.map((o,i) => `
+            <button class="diag-option" onclick="answer(${i})">${o}</button>
+        `).join('');
+    }
+
+    function answer(idx) {
+        if (idx === QLIST[curQ].ans) onboardingData.score++;
+        curQ++;
+        if (curQ < QLIST.length) {
+            renderQuestion();
+        } else {
+            finishOnboarding();
+        }
+    }
+
+    function finishOnboarding() {
+        const user = JSON.parse(localStorage.getItem('eduai_user') || '{}');
+        user.score = onboardingData.score;
+        user.goal = onboardingData.goal;
+        user.onboarded = true;
+        user.isNew = true;
+        // Set skill level based on score
+        if (onboardingData.score >= 8) user.level = 'advanced';
+        else if (onboardingData.score >= 5) user.level = 'intermediate';
+        else user.level = 'beginner';
+        localStorage.setItem('eduai_user', JSON.stringify(user));
+        nextStep(3);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const user = JSON.parse(localStorage.getItem('eduai_user') || '{}');
+        if (user.name) document.getElementById('user-name').textContent = user.name;
+    });
+  </script>
+</body>
+</html>
